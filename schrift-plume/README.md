@@ -63,8 +63,8 @@ Generated content is cached client-side (12 h grammar / 24 h vocab) in localStor
 
 ## Live link
 
-This app is deployed to GitHub Pages from the `vibe/schrift-plume-1282ff` branch
-(workflow: `.github/workflows/pages-schrift-plume.yml`), so it opens at:
+The production build (`npm run build` in `schrift-plume/`) is pushed to this repo's
+`gh-pages` branch, which GitHub Pages serves at:
 
 **https://djordjepop90-lang.github.io/law-lecture-app/**
 
