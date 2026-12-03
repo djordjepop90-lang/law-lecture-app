@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lang Tutor — DE / FR</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main class="app">
+      <header class="toolbar">
+        <h1>Lang Tutor</h1>
+        <div class="controls">
+          <div class="segmented" id="language-switch" role="group" aria-label="Langue">
+            <button type="button" data-language="de" class="active">🇩🇪 Deutsch</button>
+            <button type="button" data-language="fr">🇫🇷 Français</button>
+          </div>
+          <div class="segmented" id="mode-switch" role="group" aria-label="Mode">
+            <button type="button" data-mode="chat" class="active">Conversation</button>
+            <button type="button" data-mode="grammar">Grammaire</button>
+          </div>
+          <button type="button" id="clear" class="ghost">Nouvelle conversation</button>
+        </div>
+      </header>
+      <section id="messages" class="messages" aria-live="polite"></section>
+      <form id="composer" class="composer">
+        <input
+          id="input"
+          type="text"
+          autocomplete="off"
+          placeholder="Écris ici…"
+          aria-label="Message"
+        />
+        <button type="submit" id="send">Envoyer</button>
+      </form>
+    </main>
+    <script src="/app.js"></script>
+  </body>
+</html>
