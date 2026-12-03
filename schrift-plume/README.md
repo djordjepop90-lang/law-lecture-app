@@ -60,15 +60,3 @@ assistant here to answer the queue, and your freshly generated drills appear in 
 
 Generated content is cached client-side (12 h grammar / 24 h vocab) in localStorage; all progress
 (SRS, mistakes, words, notes, XP, quests, achievements, high scores) persists in localStorage.
-
-## Live link
-
-The production build (`npm run build` in `schrift-plume/`) is pushed to this repo's
-`gh-pages` branch, which GitHub Pages serves at:
-
-**https://djordjepop90-lang.github.io/law-lecture-app/**
-
-The static build runs fully in the browser (drills, Blitz/Survival, SRS, mistakes,
-gamification) using the built-in seed content. The "assistant answers the queue"
-buttons (`/api/gen/*`) need the Express server running (`npm run dev:server`); on pure
-static hosting they return 404 and the app automatically falls back to seed content.

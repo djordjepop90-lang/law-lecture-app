@@ -40,6 +40,7 @@ export function defaultState(): AppState {
     achievements: [],
     highscores: {},
     genCache: {},
+    recentThemes: { de: [], fr: [] },
     sound: true,
   };
 }

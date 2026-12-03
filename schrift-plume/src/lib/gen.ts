@@ -1,5 +1,6 @@
 import type { AppState, Exercise, Language } from './types';
-import { seedGrammarExercises, seedVocabExercises } from './seed';
+import { seedGrammarExercises, seedVocabExercises, SEED_VOCAB } from './seed';
+import { localGrammarDrills, localVocabTheme } from './localgen';
 
 const GRAMMAR_TTL = 12 * 3600 * 1000;
 const VOCAB_TTL = 24 * 3600 * 1000;
@@ -77,73 +78,78 @@ export function normalizeVocabItems(language: Language, theme: string, items: un
     .filter((e): e is Exercise => e !== null);
 }
 
-export async function getGrammarDrills(s: AppState, language: Language, subtheme: string, level: string): Promise<Exercise[]> {
-  const key = `grammar:${language}:${subtheme}`;
-  const cached = s.genCache[key];
-  if (cached && Date.now() - cached.at < GRAMMAR_TTL) return cached.data as Exercise[];
-  let items: Exercise[] = [];
+// Try the assistant-queue server; return parsed JSON or null when unavailable
+// (static hosting 404, offline, 202 timeout, 429...).
+async function tryServer(path: string, body: unknown): Promise<Record<string, unknown> | null> {
   try {
-    const res = await fetch('/api/gen/grammar-drills', {
+    const res = await fetch(path, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ language, subtheme, level: level === 'All' ? 'B1' : level, count: 8 }),
+      body: JSON.stringify(body),
     });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    items = normalizeGrammarItems(language, subtheme, level, data.items);
+    if (!res.ok) return null;
+    const data = (await res.json()) as Record<string, unknown>;
+    if (data?.fallback) return null;
+    return data;
   } catch {
-    items = [];
+    return null;
   }
-  const seeds = seedGrammarExercises(subtheme, language);
-  if (items.length < 4) items = [...items, ...seeds];
+}
+
+export async function getGrammarDrills(s: AppState, language: Language, subtheme: string, level: string): Promise<Exercise[]> {
+  const key = `grammar:${language}:${subtheme}:${level}`;
+  const cached = s.genCache[key];
+  if (cached && Date.now() - cached.at < GRAMMAR_TTL) return cached.data as Exercise[];
+  const lvl = level === 'All' ? 'B1' : level;
+  let items: Exercise[] = [];
+  const data = await tryServer('/api/gen/grammar-drills', { language, subtheme, level: lvl, count: 8 });
+  if (data) items = normalizeGrammarItems(language, subtheme, level, data.items);
+  if (items.length < 4) {
+    // local procedural generator — always fresh, level-adaptive (works on static hosting)
+    const local = localGrammarDrills(language, subtheme, level, 10);
+    const seeds = seedGrammarExercises(subtheme, language);
+    const seen = new Set<string>();
+    items = [...items, ...local, ...seeds].filter((e) => {
+      if (seen.has(e.prompt)) return false;
+      seen.add(e.prompt);
+      return true;
+    });
+  }
   s.genCache[key] = { at: Date.now(), data: items };
   return items;
 }
 
-export async function getVocabTheme(s: AppState, language: Language, theme: string): Promise<{ theme: string; items: Exercise[] }> {
+export async function getVocabTheme(s: AppState, language: Language, theme: string, level: string): Promise<{ theme: string; items: Exercise[] }> {
   const key = `vocab:${language}:${theme}`;
   const cached = s.genCache[key];
   if (cached && Date.now() - cached.at < VOCAB_TTL) return cached.data as { theme: string; items: Exercise[] };
-  let out = seedVocabExercises(language, theme);
-  try {
-    const res = await fetch('/api/gen/vocab-theme', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ language, level: s.level === 'All' ? 'B1' : s.level, exclude: [theme] }),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      const items = normalizeVocabItems(language, String(data.theme ?? theme), data.items);
-      if (items.length >= 4) out = { theme: String(data.theme ?? theme), items };
-    }
-  } catch {
-    /* offline — keep seed */
+  // built-in seed theme selected from the dropdown
+  if (SEED_VOCAB[language].some((t) => t.theme === theme)) {
+    const out = seedVocabExercises(language, theme);
+    s.genCache[key] = { at: Date.now(), data: out };
+    return out;
   }
-  s.genCache[key] = { at: Date.now(), data: out };
+  // otherwise: assistant queue first, local generator as fallback
+  const lvl = level === 'All' ? 'B1' : level;
+  const data = await tryServer('/api/gen/vocab-theme', { language, level: lvl, exclude: [theme] });
+  let out: { theme: string; items: Exercise[] } | null = null;
+  if (data) {
+    const items = normalizeVocabItems(language, String(data.theme ?? theme), data.items);
+    if (items.length >= 4) out = { theme: String(data.theme), items };
+  }
+  if (!out) out = localVocabTheme(language, level, [theme]);
+  s.genCache[`vocab:${language}:${out.theme}`] = { at: Date.now(), data: out };
   return out;
 }
 
-export async function genNewVocabTheme(s: AppState, language: Language, exclude: string[]): Promise<{ theme: string; items: Exercise[] }> {
-  try {
-    const res = await fetch('/api/gen/vocab-theme', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ language, level: s.level === 'All' ? 'B1' : s.level, exclude }),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
+export async function genNewVocabTheme(language: Language, level: string, exclude: string[]): Promise<{ theme: string; items: Exercise[] }> {
+  const lvl = level === 'All' ? 'B1' : level;
+  const data = await tryServer('/api/gen/vocab-theme', { language, level: lvl, exclude });
+  if (data) {
     const items = normalizeVocabItems(language, String(data.theme ?? 'New theme'), data.items);
-    if (items.length >= 4) {
-      const out = { theme: String(data.theme), items };
-      s.genCache[`vocab:${language}:${out.theme}`] = { at: Date.now(), data: out };
-      return out;
-    }
-  } catch {
-    /* fall through to seed rotation */
+    if (items.length >= 4) return { theme: String(data.theme), items };
   }
-  const { SEED_VOCAB } = await import('./seed');
-  const fresh = SEED_VOCAB[language].find((t) => !exclude.includes(t.theme)) ?? SEED_VOCAB[language][0];
-  return seedVocabExercises(language, fresh.theme);
+  return localVocabTheme(language, level, exclude);
 }
 
 export function shuffle<T>(arr: T[]): T[] {

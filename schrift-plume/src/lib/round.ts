@@ -1,6 +1,7 @@
 import type { AppState, ArenaMode, Exercise, Language, MyWord } from './types';
 import { dueEntries } from './srs';
 import { getGrammarDrills, getVocabTheme, shuffle } from './gen';
+import { GRAMMAR_SUBTHEMES } from './seed';
 
 export function myWordToExercise(w: MyWord): Exercise {
   return {
@@ -36,9 +37,13 @@ export interface RoundSpec {
 export async function buildRound(s: AppState, language: Language, spec: RoundSpec): Promise<Exercise[]> {
   const pair = s.themePair[language];
   const level = s.level;
+  const grammarFocus =
+    pair.grammar === 'AI Auto-Mix (Surprise me)'
+      ? GRAMMAR_SUBTHEMES[language][Math.floor(Math.random() * GRAMMAR_SUBTHEMES[language].length)].label
+      : pair.grammar;
   const [grammar, vocab, due, myWords] = await Promise.all([
-    getGrammarDrills(s, language, pair.grammar, level),
-    getVocabTheme(s, language, pair.vocab),
+    getGrammarDrills(s, language, grammarFocus, level),
+    getVocabTheme(s, language, pair.vocab, level),
     Promise.resolve(dueEntries(s, language).map((e) => ({ ...e.exercise, kind: 'srs' as const }))),
     Promise.resolve(s.myWords.filter((w) => w.language === language).map(myWordToExercise)),
   ]);

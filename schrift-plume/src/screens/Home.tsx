@@ -37,8 +37,9 @@ export function Home({ state, update, onStart }: Props): React.ReactElement {
       clearInterval(t);
     };
   }, []);
-  const subs = GRAMMAR_SUBTHEMES[lang].filter((s) => state.level === 'All' || s.level === state.level || state.level === 'All');
-  const allSubs = [...GRAMMAR_SUBTHEMES[lang], ...state.customTopics[lang].map((t) => ({ id: `custom-${t}`, label: t, level: state.level === 'All' ? 'B1' : state.level }))];
+  const levelFiltered = state.level === 'All' ? GRAMMAR_SUBTHEMES[lang] : GRAMMAR_SUBTHEMES[lang].filter((s) => s.level === state.level);
+  const subs = levelFiltered.length ? levelFiltered : GRAMMAR_SUBTHEMES[lang];
+  const allSubs = [...subs, ...state.customTopics[lang].map((t) => ({ id: `custom-${t}`, label: t, level: state.level }))];
   const vocabThemes = SEED_VOCAB[lang].map((t) => t.theme);
   const due = dueEntries(state, lang).length;
   const mistakes = state.mistakes.filter((m) => !m.mastered && m.exercise.language === lang).length;
@@ -55,14 +56,12 @@ export function Home({ state, update, onStart }: Props): React.ReactElement {
   const newAiVocab = async () => {
     setBusy(true);
     try {
-      let result: { theme: string } | null = null;
+      const exclude = [pair.vocab, ...(state.recentThemes[lang] ?? [])];
+      const r = await genNewVocabTheme(lang, state.level, exclude);
       update((s) => {
-        void genNewVocabTheme(s, lang, [pair.vocab, ...Object.keys(s.genCache).filter((k) => k.startsWith(`vocab:${lang}:`)).map((k) => k.split(':')[2])]).then((r) => {
-          result = r;
-          update((s2) => {
-            s2.themePair[lang].vocab = r.theme;
-          });
-        });
+        s.genCache[`vocab:${lang}:${r.theme}`] = { at: Date.now(), data: r };
+        s.themePair[lang].vocab = r.theme;
+        s.recentThemes[lang] = [r.theme, ...(s.recentThemes[lang] ?? [])].slice(0, 12);
       });
     } finally {
       setBusy(false);
@@ -71,7 +70,9 @@ export function Home({ state, update, onStart }: Props): React.ReactElement {
 
   const newAiGrammarMix = () => {
     update((s) => {
-      delete s.genCache[`grammar:${lang}:${pair.grammar}`];
+      for (const key of Object.keys(s.genCache)) {
+        if (key.startsWith(`grammar:${lang}:${pair.grammar}:`)) delete s.genCache[key];
+      }
     });
     onStart({ mode: 'sprint' });
   };

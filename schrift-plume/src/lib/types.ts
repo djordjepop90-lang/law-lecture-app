@@ -93,6 +93,7 @@ export interface AppState {
   achievements: string[];
   highscores: Record<string, number>; // `${language}:${mode}` -> pts
   genCache: Record<string, { at: number; data: unknown }>;
+  recentThemes: Record<Language, string[]>;
   sound: boolean;
 }
 
