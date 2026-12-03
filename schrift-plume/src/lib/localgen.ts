@@ -146,14 +146,14 @@ export function localGrammarDrills(language: Language, subtheme: string, level: 
         const noun = pick(nouns);
         const casus = pick(['Nominativ', 'Akkusativ'] as const);
         const art = casus === 'Akkusativ' && noun.art === 'der' ? 'den' : noun.art;
-        const prompt = casus === 'Akkusativ' ? `Ich sehe ___ ${noun.word}.` : `___ ${noun.word} steht auf dem Tisch.`;
+        const prompt = casus === 'Akkusativ' ? `Ich sehe ___ ${noun.word}.` : `___ ${noun.word} ist hier.`;
         add(
           grammarEx({
             language, format: 'gap', prompt, instruction: 'Wähle den richtigen Artikel.',
             answer: casus === 'Akkusativ' ? art : noun.art,
             options: ['der', 'die', 'das', 'den', 'dem', 'des'],
             explanation: `„${noun.word}“ ist ${noun.art === 'der' ? 'maskulin' : noun.art === 'die' ? 'feminin' : 'sächlich'} (${noun.art} ${noun.word}); im ${casus} heißt es „${casus === 'Akkusativ' ? art : noun.art}“.`,
-            examples: [`${noun.art === 'die' ? 'Die' : noun.art === 'das' ? 'Das' : 'Der'} ${noun.word} ist neu.`, `Ich kaufe ${casus === 'Akkusativ' && noun.art === 'der' ? 'den' : noun.art} ${noun.word}.`, `Wo ist ${noun.art === 'die' ? 'die' : noun.art === 'das' ? 'das' : 'der'} ${noun.word}?`, `Auf dem Tisch liegt ${noun.art} ${noun.word}.`],
+            examples: ['Der Tisch steht im Zimmer.', 'Die Katze schläft auf dem Sofa.', 'Das Buch liegt auf dem Tisch.', 'Ich sehe den Hund im Park.'],
             subtheme, level: noun.level,
           }),
         );
@@ -174,8 +174,9 @@ export function localGrammarDrills(language: Language, subtheme: string, level: 
       }
     } else if (subId.includes('trennbar')) {
       const seps = verbs.filter((v) => v.sep);
+      const sepPool = seps.length ? seps : VERBS_DE.filter((v) => v.sep);
       for (let i = 0; i < count; i++) {
-        const v = pick(seps.length ? seps : verbs);
+        const v = pick(sepPool.length ? sepPool : verbs);
         const pi = Math.floor(Math.random() * 6);
         const base = v.forms[pi];
         const main = v.sep ? base.replace(` ${v.sep}`, '') : base;
@@ -186,7 +187,7 @@ export function localGrammarDrills(language: Language, subtheme: string, level: 
             explanation: v.sep
               ? `„${v.inf}“ ist trennbar: Im Hauptsatz steht das Verb an Position 2 („${main}“), die Vorsilbe „${v.sep}“ am Satzende.`
               : `„${v.inf}“ wird nicht getrennt: „${v.forms[pi]}“.`,
-            examples: [`Ich ${v.sep ? `${v.forms[0].replace(` ${v.sep}`, '')} ${v.sep}` : v.forms[0]} jeden Tag.`, `Wann ${v.sep ? `${v.forms[2].replace(` ${v.sep}`, '')} er ${v.sep}` : `ist er ${v.inf}`}?`, `Wir ${v.sep ? v.forms[3].replace(` ${v.sep}`, '') + ' ' + v.sep : v.forms[3]}.`, `Sie ${v.sep ? v.forms[5].replace(` ${v.sep}`, '') + ' ' + v.sep : v.forms[5]}.`],
+            examples: ['Ich stehe früh auf.', 'Er ruft seine Mutter an.', 'Wir fahren um 8 Uhr ab.', 'Der Zug kommt um 9 Uhr an.'],
             subtheme, level: v.level,
           }),
         );
@@ -201,7 +202,10 @@ export function localGrammarDrills(language: Language, subtheme: string, level: 
             language, format: 'gap', prompt: `Ich ___ gestern ___ (${v.inf}).`, instruction: 'Wähle die richtige Form.',
             answer: `${aux} ${v.part}`, options: [`${aux} ${v.part}`, `${v.aux === 'sein' ? 'habe' : 'bin'} ${v.part}`, `${aux} ${v.inf}`, `hat ${v.part}`],
             explanation: `„${v.inf}“ bildet das Perfekt mit „${v.aux}“ + Partizip II „${v.part}“: ich ${aux} … ${v.part}.`,
-            examples: [`Ich ${aux} das Buch ${v.part}.`, `Er ${v.aux === 'sein' ? 'ist' : 'hat'} gestern ${v.part}.`, `Wir ${v.aux === 'sein' ? 'sind' : 'haben'} … ${v.part}.`, `Hast du das schon ${v.part}?`],
+            examples:
+              v.aux === 'sein'
+                ? ['Ich bin nach Hause gefahren.', 'Er ist müde geworden.', 'Sie ist gestern angekommen.', 'Wir sind spazieren gegangen.']
+                : ['Ich habe ein Buch gelesen.', 'Er hat Pizza gegessen.', 'Wir haben den Film gesehen.', 'Sie hat gut geschlafen.'],
             subtheme, level: v.level,
           }),
         );
@@ -235,7 +239,8 @@ export function localGrammarDrills(language: Language, subtheme: string, level: 
       for (let i = 0; i < count; i++) {
         if (i % 2 === 0) {
           const noun = pick(nouns);
-          add(grammarEx({ language, format: 'gap', prompt: `Ich kaufe ___ ${noun.word}.`, instruction: 'Wähle den richtigen Artikel.', answer: noun.art === 'der' ? 'einen' : noun.art === 'die' ? 'eine' : 'ein', options: ['ein', 'eine', 'einen', 'eines'], explanation: `„${noun.word}“ ist ${noun.art} ${noun.word} — der unbestimmte Artikel im Akkusativ.`, examples: [`Ich kaufe ${noun.art === 'der' ? 'einen' : noun.art === 'die' ? 'eine' : 'ein'} ${noun.word}.`, `Wo ist ${noun.art} ${noun.word}?`, `${noun.art === 'die' ? 'Die' : noun.art === 'das' ? 'Das' : 'Der'} ${noun.word} ist teuer.`, `Gibt es hier ${noun.art} ${noun.word}?`], subtheme, level: noun.level }));
+          const akk = noun.art === 'der' ? 'einen' : noun.art === 'die' ? 'eine' : 'ein';
+          add(grammarEx({ language, format: 'gap', prompt: `Ich sehe ___ ${noun.word}.`, instruction: 'Wähle den richtigen Artikel.', answer: akk, options: ['ein', 'eine', 'einen', 'eines'], explanation: `„${noun.word}“ ist ${noun.art} ${noun.word} — im Akkusativ mit unbestimmtem Artikel: „${akk} ${noun.word}“.`, examples: ['Ich sehe einen Hund.', 'Ich sehe eine Katze.', 'Wo ist das Buch?', 'Der Tisch ist im Zimmer.'], subtheme, level: noun.level }));
         } else {
           const v = pick(verbs);
           const pi = Math.floor(Math.random() * 6);
@@ -252,15 +257,15 @@ export function localGrammarDrills(language: Language, subtheme: string, level: 
       for (let i = 0; i < count; i++) {
         const noun = pick(nouns);
         const isDef = Math.random() < 0.5;
-        const prompt = isDef ? `___ ${noun.word} est sur la table.` : `J’achète ___ ${noun.word}.`;
-        const answer = isDef ? `${noun.art}${noun.art === 'l’' ? '' : ''}${noun.word.startsWith('eau') ? '' : ''}${noun.art === 'l’' ? '' : ''}${noun.word}` : noun.art === 'le' || noun.art === 'l’' ? 'un' : noun.art === 'les' ? 'des' : 'une';
+        const prompt = isDef ? `___ ${noun.word} est là.` : `J’achète ___ ${noun.word}.`;
+        const indefAnswer = noun.art === 'le' || noun.art === 'l’' ? 'un' : noun.art === 'les' ? 'des' : 'une';
         const defAnswer = noun.art === 'l’' ? `L’${noun.word}` : `${noun.art === 'le' ? 'Le' : noun.art === 'les' ? 'Les' : 'La'} ${noun.word}`;
         add(grammarEx({
           language, format: 'gap', prompt, instruction: 'Choisis le bon article.',
-          answer: isDef ? defAnswer : answer,
+          answer: isDef ? defAnswer : indefAnswer,
           options: [`Le ${noun.word}`, `La ${noun.word}`, `L’${noun.word}`, `Les ${noun.word}`, 'un', 'une', 'des'],
-          explanation: `« ${noun.word} » est ${noun.art === 'le' || noun.art === 'l’' ? 'masculin' : noun.art === 'les' ? 'pluriel' : 'féminin'} : article ${noun.art === 'les' ? 'les' : noun.art} ${noun.word}.`,
-          examples: [`J’aime ${noun.art === 'l’' ? `l’${noun.word}` : `${noun.art} ${noun.word}`}.`, `Où est ${noun.art === 'l’' ? `l’${noun.word}` : `${noun.art} ${noun.word}`} ?`, `Voilà ${noun.art === 'l’' ? `l’${noun.word}` : `${noun.art} ${noun.word}`}.`, `Il y a ${noun.art === 'l’' ? `un/une` : `${noun.art} ${noun.word}`} ici.`],
+          explanation: `« ${noun.word} » est ${noun.art === 'le' || noun.art === 'l’' ? 'masculin' : noun.art === 'les' ? 'pluriel' : 'féminin'} : article défini « ${noun.art} », indéfini « ${indefAnswer} ».`,
+          examples: ['J’achète un livre.', 'La maison est grande.', 'Le chat dort sur le canapé.', 'Les enfants jouent dehors.'],
           subtheme, level: noun.level,
         }));
       }
@@ -341,7 +346,7 @@ export function localGrammarDrills(language: Language, subtheme: string, level: 
           language, format: 'gap', prompt: `C’est ${fem ? 'une' : 'un'} ___ ${noun.word}.`, instruction: 'Choisis la bonne forme de l’adjectif.',
           answer, options: [a.m, a.f, a.mp, `${a.m}e`],
           explanation: `L’adjectif s’accorde en genre et en nombre avec « ${noun.word} » (${fem ? 'féminin' : 'masculin'} singulier) : « ${answer} ».`,
-          examples: [`C’est un ${a.m} ${noun.art === 'le' || noun.art === 'l’' ? noun.word : noun.word}.`, `C’est une ${a.f} ${noun.word}.`, `Ce sont des ${a.mp} ${noun.word}s.`, `Elle est ${a.f}.`],
+          examples: ['C’est un grand livre.', 'C’est une belle maison.', 'Ce sont des films intéressants.', 'Elle est très contente.'],
           subtheme, level: a.level,
         }));
       }
